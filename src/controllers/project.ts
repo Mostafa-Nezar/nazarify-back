@@ -1,12 +1,13 @@
 import { Request, Response } from "express";
+import mongoose from "mongoose";
 import Project from "../models/project";
 
-export const getProjects = async (req: Request, res: Response) => {
+const listProjects = async (req: Request, res: Response, includeInactive: boolean) => {
     try {
         const { page = 1, limit = 12, search, category, technology, featured } = req.query;
         const currentPage = Math.max(Number(page) || 1, 1);
         const perPage = Math.min(Math.max(Number(limit) || 12, 1), 100);
-        const filter: Record<string, any> = { isActive: true };
+        const filter: Record<string, any> = includeInactive ? {} : { isActive: true };
 
         if (search) {
             filter.$or = [
@@ -44,6 +45,10 @@ export const getProjects = async (req: Request, res: Response) => {
         return res.status(500).json({ message: "Server error" });
     }
 };
+
+export const getProjects = (req: Request, res: Response) => listProjects(req, res, false);
+
+export const getAdminProjects = (req: Request, res: Response) => listProjects(req, res, true);
 
 export const getProject = async (req: Request, res: Response) => {
     try {
@@ -164,5 +169,55 @@ export const toggleFeatured = async (req: Request, res: Response) => {
     } catch (error) {
         console.error("Toggle featured error:", error);
         return res.status(500).json({ message: "server error" });
+    }
+};
+
+export const swapProjectSortOrder = async (req: Request, res: Response) => {
+    const { projectId, targetProjectId } = req.body as { projectId?: string; targetProjectId?: string };
+    if (!mongoose.isValidObjectId(projectId) || !mongoose.isValidObjectId(targetProjectId) || projectId === targetProjectId) {
+        return res.status(400).json({ message: "Valid, different project IDs are required" });
+    }
+
+    const session = await mongoose.startSession();
+    let responseStatus = 500;
+    let responseMessage = "Server error";
+
+    try {
+        await session.withTransaction(async () => {
+            const draggedProject = await Project.findById(projectId).session(session);
+            const targetProject = await Project.findById(targetProjectId).session(session);
+            const highestOrderProject = await Project.findOne().sort({ sortOrder: -1 }).select("sortOrder").session(session);
+
+            if (!draggedProject || !targetProject) {
+                responseStatus = 404;
+                responseMessage = "Project not found";
+                throw new Error(responseMessage);
+            }
+
+            if (!Number.isFinite(draggedProject.sortOrder) || !Number.isFinite(targetProject.sortOrder)) {
+                responseStatus = 400;
+                responseMessage = "Both projects need a valid sort order";
+                throw new Error(responseMessage);
+            }
+
+            if (draggedProject.sortOrder !== targetProject.sortOrder) {
+                const temporarySortOrder = Number(highestOrderProject?.sortOrder ?? 0) + 1;
+                if (!Number.isFinite(temporarySortOrder) || temporarySortOrder <= Number(highestOrderProject?.sortOrder ?? 0)) {
+                    throw new Error("Could not create a temporary sort order");
+                }
+
+                await Project.updateOne({ _id: draggedProject._id }, { $set: { sortOrder: temporarySortOrder } }, { session, runValidators: true });
+                await Project.updateOne({ _id: targetProject._id }, { $set: { sortOrder: draggedProject.sortOrder } }, { session, runValidators: true });
+                await Project.updateOne({ _id: draggedProject._id }, { $set: { sortOrder: targetProject.sortOrder } }, { session, runValidators: true });
+            }
+        });
+
+        const projects = await Project.find({ _id: { $in: [projectId, targetProjectId] } });
+        return res.status(200).json({ message: "Project sort order swapped successfully", projects });
+    } catch (error) {
+        if (responseStatus === 500) console.error("Swap project sort order error:", error);
+        return res.status(responseStatus).json({ message: responseMessage });
+    } finally {
+        await session.endSession();
     }
 };
