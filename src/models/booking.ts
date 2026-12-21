@@ -26,8 +26,8 @@ const bookingSchema = new Schema<IBooking>(
   {
     user: { type: Schema.Types.ObjectId, ref: "user", required: true, index: true },
     service: { type: Schema.Types.ObjectId, ref: "service", required: true, index: true },
-    title: { type: String, trim: true, minlength: 0, maxlength: 200 },
-    message: { type: String, trim: true, minlength: 0, maxlength: 10000, },
+    title: { type: String, trim: true,  maxlength: 200 },
+    message: { type: String, trim: true, maxlength: 10000 },
     budget: {
       min: { type: Number, min: 0, },
       max: { type: Number, min: 0, },
