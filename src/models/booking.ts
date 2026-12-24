@@ -3,12 +3,13 @@ import mongoose, { Document, Schema, Types, CallbackError } from "mongoose";
 export interface IBooking extends Document {
   user: Types.ObjectId;
   service: Types.ObjectId;
+  offer?: Types.ObjectId;
   title: string;
   message: string;
   budget?: { min?: number; max?: number; currency: string };
   deadline?: Date;
   attachments: string[];
-  contact: { name: string; email: string; phone?: string };
+  contact: { name: string; email: string; phone: string };
   status: "pending" | "reviewing" | "accepted" | "rejected" | "in_progress" | "completed" | "cancelled";
   adminNotes?: string;
   reviewedBy?: Types.ObjectId;
@@ -26,6 +27,7 @@ const bookingSchema = new Schema<IBooking>(
   {
     user: { type: Schema.Types.ObjectId, ref: "user", required: true, index: true },
     service: { type: Schema.Types.ObjectId, ref: "service", required: true, index: true },
+    offer: { type: Schema.Types.ObjectId, ref: "offer", index: true },
     title: { type: String, trim: true,  maxlength: 200 },
     message: { type: String, trim: true, maxlength: 10000 },
     budget: {
@@ -38,7 +40,7 @@ const bookingSchema = new Schema<IBooking>(
     contact: {
       name: { type: String, required: true, trim: true, maxlength: 100, },
       email: { type: String, required: true, lowercase: true, trim: true, maxlength: 255, },
-      phone: { type: String, trim: true, maxlength: 30 },
+      phone: { type: String, required: true, trim: true, maxlength: 30 },
     },
 
     status: { type: String, enum: ["pending", "reviewing", "accepted", "rejected", "in_progress", "completed", "cancelled"], default: "pending", index: true },
