@@ -27,6 +27,7 @@ import path from "path";
 import offers from "./src/routes/offers";
 import pages from "./src/routes/pages";
 import visits from "./src/routes/visits";
+import downloads from "./src/routes/downloads";
 import NotificationService from "./src/utils/notificationService";
 
 const app = express();
@@ -61,6 +62,7 @@ app.use("/terms-of-service", termsOfService);
 app.use("/offers", offers);
 app.use("/pages", pages);
 app.use("/visits", visits);
+app.use("/downloads", downloads);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 app.get("/", (req: Request, res: Response) => res.json({ message: "Nazarify API is running" }));
